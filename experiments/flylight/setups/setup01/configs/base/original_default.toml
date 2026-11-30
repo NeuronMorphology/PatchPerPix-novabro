@@ -1,3 +1,6 @@
+# BASE (noenc / plain PPP): upstream PatchPerPix setup01/default.toml, unchanged except this header.
+# /nrs data paths are placeholders; presets/ overlays set fisbe_root + *_datasets. Base for experiment_v1.
+
 [general]
 logging = "INFO"
 debug = false

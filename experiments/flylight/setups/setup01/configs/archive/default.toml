@@ -16,7 +16,7 @@ gt_key = "volumes/gt_instances_rm_5"
 raw_key = "volumes/raw_normalized"
 validate_on_train = false
 shift_intensity = false
-add_partly = true
+add_partly = false
 sample_fg_points = true
 cross_val_folders = ["val_data", "test_data"]
 
@@ -29,9 +29,9 @@ train_input_shape_same = [ 104, 104, 104,]
 test_input_shape_same = [ 104, 104, 104,]
 # train_input_shape_same = [64, 64, 64]
 # test_input_shape_same = [64, 64, 64]
+#or e.g. for v100:
 #test_input_shape_valid = [156, 156, 156]
 patchshape = [ 7, 7, 7,]
-# patchshape = [ 9, 9, 9,]
 patchstride = [ 1, 1, 1,]
 max_num_inst = 2
 fmap_inc_factors = [ 3, 3, 3,]
@@ -40,55 +40,26 @@ fmap_dec_factors = [ 1.2, 1.2, 1.2,]
 # fmap_dec_factors = [ 1.5, 1.5, 1.5,]
 downsample_factors = [ [ 2, 2, 2,], [ 2, 2, 2,], [ 2, 2, 2,],]
 activation = "relu"
+# val_padding = "same"
+# train_padding = "same"
 val_padding = "valid"
 train_padding = "valid"
 kernel_size = 3
 num_repetitions = 2
-upsampling = "trans_conv"
+upsampling = "transposed_conv"
 overlapping_inst = true
-train_code = true
+train_code = false
 patch_activation = "sigmoid"
-code_units = 176
-# code_units = 378
-autoencoder_chkpt = "this"
 network_style = "unet"
 num_fmaps = 20
-# num_fmaps = 30
 # network_style = "SwinUNETR"
 # num_fmaps = 24
-decode_batch_size = 1024
-
-[model.autoencoder]
-train_net_name = "train_net"
-test_net_name = "test_net"
-# train_input_shape = [ 9, 9, 9,]
-# test_input_shape = [ 9, 9, 9,]
-# patchshape = [ 9, 9, 9,]
-train_input_shape = [ 7, 7, 7,]
-test_input_shape = [ 7, 7, 7,]
-patchshape = [ 7, 7, 7,]
-patchstride = [ 1, 1, 1,]
-network_type = "conv"
-activation = "relu"
-num_fmaps = [ 64, 128,]
-downsample_factors = [ [ 2, 2, 2,], [ 2, 2, 2],]
-upsampling = "resize_conv"
-kernel_size = 3
-num_repetitions = 2
-padding = "same"
-code_method = "conv1x1_b"
-code_activation = "sigmoid"
-code_fmaps = 22
-# code_fmaps = 14
-regularizer = "l2"
-regularizer_weight = 0.0001
-num_code_samples = 1024
 
 [preprocessing]
 clipmax = 1500
 
 [training]
-val_log_step = 25
+# val_log_step = 25
 len_epoch = 100
 batch_size = 2
 num_gpus = 1
@@ -117,7 +88,6 @@ output_format = "zarr"
 num_workers = 5
 cache_size = 40
 aff_key = "volumes/pred_affs"
-code_key = "volumes/pred_code"
 # fg_key = "volumes/pred_fg"
 numinst_key = "volumes/pred_numinst"
 mask_folder = "/nrs/saalfeld/maisl/ppp/setup16_191206/test/processed/400000"
@@ -208,10 +178,10 @@ assignment_strategy = "greedy"
 remove_small_components = 500
 keep_gt_shape = true
 evaluate_false_labels = true
-add_general_metrics = ["avg_gt_skel_coverage", "avg_f1_cov_score"]
+add_general_metrics = ["avg_gt_skel_coverage", "avg_f1_cov_score", "false_merge", "false_split"]
 add_multi_thresh_metrics = ["avg_tp_skel_coverage"]
 average_over_samples = false
-summary = [ "general.Num GT", "general.Num Pred", "general.avg_f1_cov_score", "confusion_matrix.avFscore", "general.avg_gt_skel_coverage", "confusion_matrix.th_0_5.avg_tp_skel_coverage",
+summary = [ "general.Num GT", "general.Num Pred", "general.avg_f1_cov_score", "confusion_matrix.avFscore", "confusion_matrix.avFscore19", "general.avg_gt_skel_coverage", "general.TP_05_rel", "general.avg_TP_05_cldice", "general.FM", "general.FS", "confusion_matrix.th_0_5.avg_tp_skel_coverage",
 "confusion_matrix.th_0_1.fscore", "confusion_matrix.th_0_2.fscore", "confusion_matrix.th_0_3.fscore", "confusion_matrix.th_0_4.fscore", "confusion_matrix.th_0_5.fscore", "confusion_matrix.th_0_6.fscore", "confusion_matrix.th_0_7.fscore", "confusion_matrix.th_0_8.fscore", "confusion_matrix.th_0_9.fscore",
 "confusion_matrix.th_0_5.AP_TP", "confusion_matrix.th_0_5.AP_FP",
 "confusion_matrix.th_0_5.AP_FN", "confusion_matrix.th_0_5.false_split",
@@ -234,9 +204,11 @@ lr = 0.0001
 
 [training.sampling]
 min_masked = 0.01
+# probability_fg = 0.7
+# probability_overlap = 0.3
 probability_random = 0.05
-probability_fg = 0.75
-probability_overlap = 0.2
+probability_fg = 0.7
+probability_overlap = 0.25
 point_balance_radius_overlap = 3
 
 [postprocessing.watershed]
