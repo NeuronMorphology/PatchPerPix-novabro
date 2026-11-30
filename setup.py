@@ -25,7 +25,7 @@ setup(
             'toml',
             'tqdm',
             'zarr',
-            'evaluate-instance-segmentation @ git+https://github.com/Kainmueller-Lab/evaluate-instance-segmentation.git@master#egg=evaluate-instance-segmentation',
+            'evalinstseg @ git+https://github.com/Kainmueller-Lab/evaluate-instance-segmentation.git@master',
             'gunpowder @ git+https://github.com/Kainmueller-Lab/gunpowder.git@3f99f187af3f038dc1345b6728e3b9879b807081#egg=gunpowder',
             'neurolight @ git+https://github.com/maisli/neurolight.git@master#egg=neurolight',
             'funlib.learn.torch @ git+https://github.com/Kainmueller-Lab/funlib.learn.torch@ppp#egg=funlib.learn.torch',
