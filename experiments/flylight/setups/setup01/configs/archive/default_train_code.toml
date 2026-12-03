@@ -4,11 +4,11 @@ debug = false
 overwrite = false
 
 [data]
-# FISBe zarr volumes (run prepare_fisbe_for_ppp.py once before training)
-fisbe_root = "/home/william-zheng/Documents/Programming/Python/NeuroInformatics/summer_2026/neuroinfo_fruitfly/fisbe"
-train_data = "/home/william-zheng/Documents/Programming/Python/NeuroInformatics/summer_2026/neuroinfo_fruitfly/fisbe/completely/train"
-val_data = "/home/william-zheng/Documents/Programming/Python/NeuroInformatics/summer_2026/neuroinfo_fruitfly/fisbe/completely/val"
-test_data = "/home/william-zheng/Documents/Programming/Python/NeuroInformatics/summer_2026/neuroinfo_fruitfly/fisbe/completely/test"
+# Zarr volumes under datasets_root (run prepare_fisbe_for_ppp.py once before training)
+datasets_root = "/home/william-zheng/Documents/Programming/Python/NeuroInformatics/summer_2026/neuroinfo_fruitfly/datasets"
+train_data = "/home/william-zheng/Documents/Programming/Python/NeuroInformatics/summer_2026/neuroinfo_fruitfly/datasets/fisbe/completely/train"
+val_data = "/home/william-zheng/Documents/Programming/Python/NeuroInformatics/summer_2026/neuroinfo_fruitfly/datasets/fisbe/completely/val"
+test_data = "/home/william-zheng/Documents/Programming/Python/NeuroInformatics/summer_2026/neuroinfo_fruitfly/datasets/fisbe/completely/test"
 overlap_csv_folder = ""
 fg_csv_folder = ""
 voxel_size = [ 1, 1, 1,]

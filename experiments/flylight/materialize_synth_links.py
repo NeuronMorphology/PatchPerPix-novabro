@@ -1,4 +1,4 @@
-"""Replace raw/gt_instances symlinks in fisbe/<dataset>/<split>/*.zarr/volumes with real copies.
+"""Replace raw/gt_instances symlinks in datasets/<category>/<dataset>/<split>/*.zarr/volumes with real copies.
 
 build_synth_vh.py links the big arrays into vh2308's loose synth_MCFO tree. This copies them
 from the read-only SquashFS image instead (mounted as an overlay: /synth_MCFO/v1_u8), so the
@@ -35,7 +35,7 @@ def same_tree(a, b):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--dataset-root", required=True, help="e.g. fisbe/synth_vh_u8")
+    p.add_argument("--dataset-root", required=True, help="e.g. datasets/synthetic/synth_vh_u8")
     p.add_argument("--src-root", required=True, help="e.g. /synth_MCFO/v1_u8/samples")
     p.add_argument("--splits", default="val,test")
     p.add_argument("--dry-run", action="store_true")

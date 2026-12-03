@@ -44,6 +44,8 @@ from PatchPerPix import vote_instances as vi
 # from evaluateInstanceSegmentation import evaluate_file, summarize_metric_dict
 from evalinstseg import evaluate_file, summarize_metric_dict
 from PatchPerPix.visualize import visualize_patches, visualize_instances
+from flylight.dataset_paths import (
+    datasets_root, dataset_split_dir, fg_points_dir, find_dataset_dir)
 
 
 def merge_dicts(sink, source):
@@ -295,16 +297,17 @@ def get_arguments():
     parser.add_argument('--test-data', dest='test_data', default=None,
                         help='Rejected for predict/label/evaluate (list mode).')
     parser.add_argument(
-        '--fisbe-root', dest='fisbe_root', default=None,
+        '--datasets-root', dest='datasets_root', default=None,
         help=(
-            'Override data/fisbe_root (keeps list mode). Used by SLURM '
-            'STAGE_DATA to point at $SLURM_TMPDIR/ppp_data.'
+            'Override data/datasets_root, the dir holding '
+            '{fisbe,synthetic,flylight}/<dataset>/ (keeps list mode). Used by '
+            'SLURM STAGE_DATA to point at $SLURM_TMPDIR/ppp_data.'
         ))
     parser.add_argument(
         '--split', dest='split', default=None, choices=['val', 'test'],
         help=('Inference split for list-mode jobs. Retargets data/test_data to '
-              '{fisbe_root}/{val|test_datasets[0]}/{split} without disabling '
-              'list mode.'))
+              '<datasets_root>/<category>/{val|test_datasets[0]}/{split} '
+              'without disabling list mode.'))
 
     # parameters for vote instances
     parser.add_argument('--vote-instances-cuda', dest='vote_instances_cuda',
@@ -418,8 +421,9 @@ def create_folders(args, filebase):
 
 
 def update_config(args, config):
-    if getattr(args, 'fisbe_root', None) is not None:
-        config['data']['fisbe_root'] = args.fisbe_root
+    if getattr(args, 'datasets_root', None) is not None:
+        config['data']['datasets_root'] = args.datasets_root
+    normalize_datasets_root(config)
 
     # Infer/eval must stay in list mode; CLI val/test paths disable it.
     _infer_do = {
@@ -430,7 +434,7 @@ def update_config(args, config):
         if args.test_data is not None or args.val_data is not None:
             raise ValueError(
                 "--test-data/--val-data disable list mode; use --split "
-                "with data/fisbe_root + data/*_datasets for infer/eval")
+                "with data/*_datasets for infer/eval")
 
     if args.train_data is not None:
         config['data']['train_data'] = args.train_data
@@ -483,16 +487,48 @@ def _split_key(split):
     return split
 
 
+def normalize_datasets_root(config):
+    """Set data/datasets_root (default repo datasets/) and drop the legacy fisbe_root.
+
+    Configs from before 2026-12-01 carry ``fisbe_root = <repo>/fisbe`` (a flat
+    ``<name>/<split>`` root); :func:`flylight.dataset_paths.datasets_root` maps it
+    to ``<repo>/datasets``. Fill ``fg_csv_folder`` the same way when it still
+    points into the old ``fisbe/fg_points``.
+    """
+    data = config['data'] if 'data' in config else config
+    legacy = data.get('fisbe_root')
+    root = datasets_root(data)
+    data['datasets_root'] = root
+    data.pop('fisbe_root', None)
+    if not legacy:
+        return root
+    legacy = os.path.normpath(str(legacy))
+    fg = data.get('fg_csv_folder')
+    if fg and os.path.normpath(str(fg)) == os.path.join(legacy, 'fg_points'):
+        data['fg_csv_folder'] = fg_points_dir(root)
+    # <fisbe_root>/<name>/<rest> -> <datasets_root>/<category>/<name>/<rest>
+    for key in ('train_data', 'val_data', 'test_data'):
+        path = data.get(key)
+        if not path:
+            continue
+        rel = os.path.relpath(os.path.normpath(str(path)), legacy)
+        if rel.startswith('..') or rel == '.':
+            continue
+        name, _, rest = rel.partition(os.sep)
+        ds = find_dataset_dir(root, name)
+        if ds is not None:
+            data[key] = os.path.join(ds, rest) if rest else ds
+    return root
+
+
 def uses_dataset_lists(config, split=None):
-    """True when fisbe_root + train_datasets drive path resolution.
+    """True when datasets_root + train_datasets drive path resolution.
 
     If ``split`` is given, also False when that split was overridden via CLI
     (``--train-data`` / ``--val-data`` / ``--test-data``).
     """
     data = config['data'] if 'data' in config else config
     if not data.get('train_datasets'):
-        return False
-    if not data.get('fisbe_root'):
         return False
     if split is not None:
         if data.get('_cli_%s_data' % _split_key(split)):
@@ -525,9 +561,9 @@ def resolve_split_dirs(config, split):
         # Infer dataset name from parent of .../<dataset>/<split>
         dataset = os.path.basename(os.path.dirname(os.path.normpath(path)))
         return [(dataset, path)]
-    fisbe_root = data['fisbe_root']
+    root = datasets_root(data)
     return [
-        (name, os.path.join(fisbe_root, name, split))
+        (name, dataset_split_dir(root, name, split))
         for name in names
     ]
 
@@ -540,9 +576,10 @@ def missing_dataset_dir(config, split, dataset, abs_dir):
         key += ' (defaults to train_datasets)'
     return FileNotFoundError(
         "dataset %r is listed for split %r via %s but %s does not exist "
-        "(fisbe_root=%s). With STAGE_DATA=1 check that ppp_job.sh staged it "
-        "(DATASETS / fisbe/%s/%s_ppp.tar)." % (
-            dataset, split, key, abs_dir, data.get('fisbe_root'),
+        "(datasets_root=%s, looked in {fisbe,synthetic,flylight}/%s). With "
+        "STAGE_DATA=1 check that ppp_job.sh staged it (DATASETS / "
+        "<dataset dir>/%s_ppp.tar)." % (
+            dataset, split, key, abs_dir, datasets_root(data),
             dataset, split))
 
 
@@ -598,7 +635,8 @@ def sample_input_path(config, sample_id, split):
         dataset = os.path.dirname(sample_id)
         stem = os.path.basename(sample_id)
         return os.path.join(
-            data['fisbe_root'], dataset, split, stem + '.' + fmt)
+            dataset_split_dir(datasets_root(data), dataset, split),
+            stem + '.' + fmt)
 
     path_key = '%s_data' % _split_key(split)
     base = data[path_key]
@@ -627,17 +665,13 @@ def ensure_legacy_data_paths(config):
     data = config['data']
     if not data.get('train_datasets'):
         return
-    fisbe_root = data.get('fisbe_root')
-    if not fisbe_root:
-        raise ValueError(
-            "data/fisbe_root is required when data/train_datasets is set")
+    root = datasets_root(data)
 
     for split in ('train', 'val', 'test'):
         if data.get('_cli_%s_data' % split):
             continue
         names = data.get('%s_datasets' % split) or data['train_datasets']
-        data['%s_data' % split] = os.path.join(
-            fisbe_root, names[0], split)
+        data['%s_data' % split] = dataset_split_dir(root, names[0], split)
 
     train_names = list(data['train_datasets'])
     val_names = list(data.get('val_datasets') or train_names)
@@ -651,7 +685,7 @@ def ensure_legacy_data_paths(config):
         data['add_partly_val'] = True
 
 
-# Dataset folder names under fisbe/ and under processed|instanced|evaluated.
+# Dataset names (datasets/<category>/<name>) and dirs under processed|instanced|evaluated.
 KNOWN_DATASETS = frozenset({
     "completely", "partly", "synth_vh", "synth_vh_u8", "himanshu", "himanshu_r044", "himanshu_20x",
     "himanshu_20x_2k", "mcfo20x_brain_1k", "mcfo20x_vnc_1k",
@@ -686,11 +720,11 @@ def filter_by_sample_arg(samples, sample_arg):
 
 
 def require_list_mode(config, split, task):
-    """Infer/eval must use fisbe_root + train_datasets (no CLI path override)."""
+    """Infer/eval must use datasets_root + train_datasets (no CLI path override)."""
     if uses_dataset_lists(config, split):
         return
     raise RuntimeError(
-        "%s requires list mode (data/fisbe_root + data/train_datasets). "
+        "%s requires list mode (data/train_datasets). "
         "Do not pass --test-data/--val-data/--train-data that disables it "
         "for this split (split=%r)." % (task, split))
 
@@ -699,8 +733,8 @@ def apply_infer_split(args, config):
     """Retarget data/test_data for --split without disabling list mode.
 
     When ``--test-data`` was passed (``_cli_test_data``), leave paths alone.
-    Otherwise, with list mode (``train_datasets`` + ``fisbe_root``), point
-    ``test_data`` at ``{fisbe_root}/{val|test_datasets[0]}/{split}`` so
+    Otherwise, with list mode (``train_datasets``), point ``test_data`` at
+    ``<datasets_root>/<category>/{val|test_datasets[0]}/{split}`` so
     sample discovery and ``select_inference_output_folder`` use that split.
     """
     split = getattr(args, 'split', None)
@@ -711,14 +745,14 @@ def apply_infer_split(args, config):
         logger.info(
             "--split %s ignored because --test-data was set", split)
         return
-    if not data.get('train_datasets') or not data.get('fisbe_root'):
+    if not data.get('train_datasets'):
         logger.warning(
-            "--split %s requires data/train_datasets and data/fisbe_root; "
+            "--split %s requires data/train_datasets; "
             "leaving test_data unchanged", split)
         return
     key = 'val_datasets' if split == 'val' else 'test_datasets'
     names = list(data.get(key) or data['train_datasets'])
-    data['test_data'] = os.path.join(data['fisbe_root'], names[0], split)
+    data['test_data'] = dataset_split_dir(datasets_root(data), names[0], split)
 
 
 def setDebugValuesForConfig(config):
@@ -833,6 +867,10 @@ def get_list_train_files(config, val=False):
     # dataset (max_train_samples caps the combined sorted list, where e.g. every 1k_v1.1 path sorts before every
     # completely path). Datasets not listed are not capped here.
     per_ds_cap = {} if val else dict(config['data'].get('max_train_samples_per_dataset') or {})
+    # List mode sorts by <dataset>/<path in split dir>, the order the old flat
+    # fisbe/<dataset>/<split>/ root gave, so the category dir (datasets/<category>/)
+    # does not reorder files across datasets (max_*_samples caps, fixed val crops).
+    sort_key = {}
     if uses_dataset_lists(config, split):
         for dataset, data in resolve_split_dirs(config, split):
             if not os.path.isdir(data):
@@ -850,6 +888,8 @@ def get_list_train_files(config, val=False):
                 logger.info("limiting training files of %s to %s of %s",
                             dataset, per_ds_cap[dataset], len(ds_files))
                 ds_files = ds_files[:int(per_ds_cap[dataset])]
+            for f in ds_files:
+                sort_key[f] = os.path.join(dataset, os.path.relpath(f, data))
             files.extend(ds_files)
     else:
         data = config['data']['val_data' if val else 'train_data']
@@ -868,7 +908,7 @@ def get_list_train_files(config, val=False):
             raise ValueError(
                 "please provide file or directory for data/train_data", data)
 
-    files = sorted(files)
+    files = sorted(files, key=lambda f: sort_key.get(f, f))
     if val:
         max_samples = config['data'].get('max_val_samples')
     else:

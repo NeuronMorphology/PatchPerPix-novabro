@@ -1049,7 +1049,7 @@ def get_sources(config, arrays, voxel_size, data_files, val=False, graphs=None):
             overlap_csvs[fn] = csv_fn
         if sample_fg_points:
             # fg CSVs live in <fg_csv_folder>/<dataset>/; zarr path is
-            # <root>/<dataset>/<split>/<sample>.zarr
+            # <datasets_root>/<category>/<dataset>/<split>/<sample>.zarr
             dataset = os.path.basename(os.path.dirname(os.path.dirname(fn)))
             fg_csv = os.path.join(fg_csv_folder, dataset, basefn)
             if not os.path.exists(fg_csv):

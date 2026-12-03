@@ -153,7 +153,10 @@ PatchPerPix/
 └── experiments/
     ├── run_ppp.py                    # main CLI orchestrator
     └── flylight/
+        ├── dataset_paths.py            # dataset name -> datasets/<category>/<name> resolver
         ├── prepare_fisbe_for_ppp.py    # FISBe zarr preprocessing
+        ├── prepare_fg_points_csv.py    # fg-point CSVs -> datasets/derived/fg_points/<name>/
+        ├── prepare_ppp_stage_tars.py   # <dataset>/{train,val}_ppp.tar for STAGE_DATA
         └── setups/setup01/
             ├── default*.toml           # example configs
             ├── train.py
@@ -178,7 +181,9 @@ PatchPerPix/
 | `get_arguments()` | CLI parser (`--do`, `--app`, `--setup`, `--config`, checkpoints, etc.) |
 | `main()` | Loads config, selects GPU, dispatches all requested `--do` tasks in order |
 | `create_folders()` | Creates `train/`, `val/`, `test/` under experiment root |
-| `update_config()` | Overrides config from CLI flags |
+| `update_config()` | Overrides config from CLI flags (`--datasets-root`, `--split`, …); calls `normalize_datasets_root()` |
+| `normalize_datasets_root()` | Sets `data/datasets_root`; maps a pre-2026-12-01 `fisbe_root` (and its `fg_points`, `*_data` paths) onto `datasets/` |
+| `resolve_split_dirs()` / `list_dataset_samples()` / `sample_input_path()` | List mode: `{dataset}/{stem}` IDs resolved via `flylight/dataset_paths.py` |
 | `train()` | Resolves `train_until` from setup module; passes data paths and hyperparameters |
 | `get_list_train_files()` / `get_list_samples()` | Enumerate zarr training/test samples from config |
 | `predict()` / `predict_no_gp()` / `predict_sample()` | Fan out inference workers per sample |
@@ -555,6 +560,35 @@ Understanding the config keys clarifies how scripts receive parameters.
 | `[evaluation]` | `run_ppp.py:evaluate` (metric name, GT keys, IoU thresholds) |
 | `[postprocessing]` | `util.postprocess_*` |
 | `[visualize]` | vote-instances debug outputs |
+
+### Data paths (`[data]`, list mode)
+
+Datasets live in the outer repo's `datasets/<category>/<name>/{train,val,test}/*.zarr`
+(category `fisbe`, `synthetic` or `flylight`; names are unique across categories, see
+`datasets/README.md`). Configs name them only:
+
+```toml
+[data]
+datasets_root = "/scratch/wmz2007/neuroinfo_fruitfly/datasets"  # default: <repo>/datasets
+train_datasets = ["completely"]          # val/test default to train_datasets
+val_datasets = ["completely"]
+test_datasets = ["completely"]
+fg_csv_folder = "/scratch/wmz2007/neuroinfo_fruitfly/datasets/derived/fg_points"  # sample_fg_points
+```
+
+`flylight/dataset_paths.py` (stdlib only; twin of `sbatch/datasets.sh`) finds `<name>` under
+`<datasets_root>/{fisbe,synthetic,flylight}/` and fails on zero or several matches.
+`train_data`/`val_data`/`test_data` are derived from the first listed dataset; an explicit
+`--train-data` etc. leaves list mode for that split. Sample IDs are `{dataset}/{stem}`, and
+prediction outputs go under `processed|instanced|evaluated/<ckpt>/<dataset>/`. File lists sort by
+`<dataset>/<file>` (the order of the old flat `fisbe/<dataset>/` root), so `max_*_samples` caps and the
+fixed val crops do not depend on the category dir. fg-point CSVs are read from
+`<fg_csv_folder>/<dataset>/<stem>.csv`, `<dataset>` being the zarr's grandparent dir name.
+
+`STAGE_DATA=1` (`sbatch/ppp/ppp_job.sh`) extracts `<dataset dir>/{train,val}_ppp.tar` to
+`$SLURM_TMPDIR/ppp_data/<category>/<dataset>/` and passes `--datasets-root $SLURM_TMPDIR/ppp_data`.
+Configs written before 2026-12-01 hold `fisbe_root = <repo>/fisbe` (a flat `<name>/` root, now
+deleted); `run_ppp.py` and `val_ckpts.py` map it to `<repo>/datasets`.
 
 ---
 

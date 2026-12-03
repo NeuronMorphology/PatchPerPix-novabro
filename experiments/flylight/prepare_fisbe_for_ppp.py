@@ -9,6 +9,8 @@ import numpy as np
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(line_buffering=True)
 import zarr
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dataset_paths import DEFAULT_DATASETS_ROOT, find_dataset_dir  # noqa: E402
 from numcodecs import Blosc
 from skimage.morphology import ball, opening
 
@@ -124,8 +126,9 @@ def prepare_folder(folder, clipmax=1500, opening_radius=5, overwrite=False,
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--fisbe-root",
-        default="/scratch/wmz2007/neuroinfo_fruitfly/fisbe",
+        "--datasets-root",
+        default=DEFAULT_DATASETS_ROOT,
+        help="dir holding {fisbe,synthetic,flylight}/<dataset>/ (default: repo datasets/)",
     )
     parser.add_argument("--clipmax", type=int, default=1500)
     parser.add_argument("--opening-radius", type=int, default=1)
@@ -141,7 +144,7 @@ def main():
         "--datasets",
         default="completely,partly",
         help=(
-            "Comma-separated folder names under fisbe-root. Each existing "
+            "Comma-separated dataset names under datasets-root/<category>/. Each existing "
             "train/val/test subdir is prepared. Include partly for "
             "multi-dataset train (Phase 2)."
         ),
@@ -150,8 +153,12 @@ def main():
 
     datasets = [d.strip() for d in args.datasets.split(",") if d.strip()]
     for dataset in datasets:
+        ds_dir = find_dataset_dir(args.datasets_root, dataset)
+        if ds_dir is None:
+            print(f"skip (missing dataset): {dataset} under {args.datasets_root}", flush=True)
+            continue
         for split in ("train", "val", "test"):
-            folder = os.path.join(args.fisbe_root, dataset, split)
+            folder = os.path.join(ds_dir, split)
             if os.path.isdir(folder):
                 print(f"processing {folder}", flush=True)
                 prepare_folder(

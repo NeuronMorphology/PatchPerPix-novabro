@@ -12,7 +12,7 @@ Use it to add a val set a run did not log while training, e.g. completely val
 for a 1k_v1.1 pretrain and 1k_v1.1 val for its completely finetune.
 
 The val crops are the ones train.py would draw for that dataset (same file list
-as run_ppp ``extra_val_datasets``: ``<fisbe_root>/<dataset>/val``, first
+as run_ppp ``extra_val_datasets``: ``<datasets_root>/<category>/<dataset>/val``, first
 ``max_extra_val_samples`` or ``max_val_samples`` files; request seeds
 ``val_seed + i``), so an offline CSV is directly comparable to another run's
 train-time CSV for that dataset (the "validation: loaded N batches, checksum"
@@ -275,7 +275,7 @@ def main(argv=None):
     p.add_argument("--exp", required=True,
                    help="experiment dir (with config.toml and train/)")
     p.add_argument("--datasets", nargs="+", required=True,
-                   help="fisbe/<dataset> names whose val split to evaluate")
+                   help="dataset names (datasets/<category>/<name>) whose val split to evaluate")
     p.add_argument("--checkpoints", nargs="+", type=int, default=None,
                    help="iterations (default: every train_net_checkpoint_N)")
     p.add_argument("--out-dir", default=None,
@@ -297,6 +297,9 @@ def main(argv=None):
         force=True)
 
     config_toml = toml.load(args.config or os.path.join(exp, "config.toml"))
+    import run_ppp  # experiments/ (cwd)
+    # pre-2026-12-01 configs carry fisbe_root (+ fisbe/fg_points): map them to datasets/
+    run_ppp.normalize_datasets_root(config_toml)
     config = flat_config(config_toml, out_dir)
     if config.get("use_swa"):
         logger.warning("use_swa set: evaluating swa_model_state_dict")

@@ -7,15 +7,15 @@ debug = false
 overwrite = true
 
 [data]
-fisbe_root = "/scratch/wmz2007/neuroinfo_fruitfly/fisbe"
-# List mode: folder names under fisbe_root (e.g. completely, partly, synth_vh).
+datasets_root = "/scratch/wmz2007/neuroinfo_fruitfly/datasets"
+# List mode: dataset names under datasets_root/<category>/ (e.g. completely, partly, synth_vh).
 train_datasets = ["completely"]
 val_datasets = ["completely"]
 test_datasets = ["completely"]
 # test_datasets = ["completely", "synth_vh"]
-train_data = "/scratch/wmz2007/neuroinfo_fruitfly/fisbe/completely/train"
-val_data = "/scratch/wmz2007/neuroinfo_fruitfly/fisbe/completely/val"
-test_data = "/scratch/wmz2007/neuroinfo_fruitfly/fisbe/completely/test"
+train_data = "/scratch/wmz2007/neuroinfo_fruitfly/datasets/fisbe/completely/train"
+val_data = "/scratch/wmz2007/neuroinfo_fruitfly/datasets/fisbe/completely/val"
+test_data = "/scratch/wmz2007/neuroinfo_fruitfly/datasets/fisbe/completely/test"
 overlap_csv_folder = ""
 fg_csv_folder = ""
 voxel_size = [ 1, 1, 1,]

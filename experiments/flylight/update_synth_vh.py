@@ -1,4 +1,4 @@
-"""Add new vh2308 synth_MCFO samples to an existing fisbe/synth_vh without touching old ones.
+"""Add new vh2308 synth_MCFO samples to an existing datasets/synthetic/synth_vh without touching old ones.
 
 build_synth_vh.py reshuffles the whole set, which would move already-prepared samples between
 splits. This script freezes every sample already under <out>/{train,val,test} and assigns only
@@ -45,7 +45,7 @@ def assign_new(new_stems, existing_counts, ratios, seed):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--src", default="/scratch/vh2308/data/synth_MCFO/v1/samples")
-    p.add_argument("--out", default="/scratch/wmz2007/neuroinfo_fruitfly/fisbe/synth_vh")
+    p.add_argument("--out", default="/scratch/wmz2007/neuroinfo_fruitfly/datasets/synthetic/synth_vh")
     p.add_argument("--ratios", type=float, nargs=3, default=(0.8, 0.1, 0.1),
                    metavar=("TRAIN", "VAL", "TEST"))
     p.add_argument("--seed", type=int, default=0)

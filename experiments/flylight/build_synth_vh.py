@@ -1,4 +1,4 @@
-"""Build fisbe/synth_vh/{train,val,test}/<sample>.zarr from vh2308's synth_MCFO samples.
+"""Build datasets/synthetic/synth_vh/{train,val,test}/<sample>.zarr from vh2308's synth_MCFO samples.
 
 The source is read-only for us, and prepare_fisbe_for_ppp.py writes new arrays into
 <sample>.zarr/volumes/. So each sample is a real directory tree whose big arrays
@@ -84,7 +84,7 @@ def parse_sample_list(path):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--src", default="/scratch/vh2308/data/synth_MCFO/v1/samples")
-    p.add_argument("--out", default="/scratch/wmz2007/neuroinfo_fruitfly/fisbe/synth_vh")
+    p.add_argument("--out", default="/scratch/wmz2007/neuroinfo_fruitfly/datasets/synthetic/synth_vh")
     p.add_argument("--ratios", type=float, nargs=3, default=(0.8, 0.1, 0.1),
                    metavar=("TRAIN", "VAL", "TEST"))
     p.add_argument("--seed", type=int, default=0)

@@ -4,9 +4,13 @@ Each line is space-separated z y x voxel coordinates (no header). Stride keeps
 points on a regular grid among FG voxels so RandomLocation(ensure_nonempty=...)
 can sample without building per-volume mask integral arrays at train startup.
 
-Output layout: <out-dir>/<dataset>/<sample>.csv, where <dataset> is the first
-component of each --splits entry (e.g. synth_vh_u8/train -> synth_vh_u8/). Datasets
-can reuse sample names (brain_00000), so a flat folder would collide.
+Each --splits entry is <dataset>/<split>, read from
+<datasets-root>/<category>/<dataset>/<split>/*.zarr.
+
+Output layout: <out-dir>/<dataset>/<sample>.csv (default out-dir
+datasets/derived/fg_points), the bare dataset name train.py reads back from each
+zarr path (<...>/<dataset>/<split>/<sample>.zarr). Datasets can reuse sample
+names (brain_00000), so a flat folder would collide.
 """
 import argparse
 import os
@@ -17,6 +21,8 @@ import zarr
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(line_buffering=True)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dataset_paths import DEFAULT_DATASETS_ROOT, find_dataset_dir, fg_points_dir  # noqa: E402
 
 DEFAULT_SPLITS = "completely/train,completely/val,completely/test"
 
@@ -50,12 +56,14 @@ def write_sample_csv(zarr_path, out_csv, stride=4, overwrite=False):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--fisbe-root",
-        default="/scratch/wmz2007/neuroinfo_fruitfly/fisbe",
+        "--datasets-root",
+        default=DEFAULT_DATASETS_ROOT,
+        help="dir holding {fisbe,synthetic,flylight}/<dataset>/ (default: repo datasets/)",
     )
     parser.add_argument(
         "--out-dir",
-        default="/scratch/wmz2007/neuroinfo_fruitfly/fisbe/fg_points",
+        default=None,
+        help="CSV root (default: <datasets-root>/derived/fg_points)",
     )
     parser.add_argument("--stride", type=int, default=4)
     parser.add_argument("--splits", default=DEFAULT_SPLITS)
@@ -64,12 +72,17 @@ def main():
 
     if args.stride < 1:
         raise SystemExit("--stride must be >= 1")
+    out_dir = args.out_dir or fg_points_dir(args.datasets_root)
 
     for split in args.splits.split(","):
         split = split.strip()
         if not split:
             continue
-        folder = os.path.join(args.fisbe_root, split)
+        dataset, _, split_name = split.partition("/")
+        if not split_name or "/" in split_name:
+            raise SystemExit(f"--splits entry {split!r} is not <dataset>/<split>")
+        ds_dir = find_dataset_dir(args.datasets_root, dataset)
+        folder = os.path.join(ds_dir or os.path.join(args.datasets_root, "<missing>", dataset), split_name)
         if not os.path.isdir(folder):
             print(f"skip missing folder: {folder}", flush=True)
             continue
@@ -78,9 +91,8 @@ def main():
             if not fn.endswith(".zarr"):
                 continue
             zarr_path = os.path.join(folder, fn)
-            dataset = split.split("/")[0]
             out_csv = os.path.join(
-                args.out_dir, dataset, fn.replace(".zarr", ".csv"))
+                out_dir, dataset, fn.replace(".zarr", ".csv"))
             write_sample_csv(
                 zarr_path, out_csv, stride=args.stride, overwrite=args.overwrite
             )

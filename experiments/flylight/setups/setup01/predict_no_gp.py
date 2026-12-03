@@ -20,6 +20,7 @@ from . import torch_model
 from .lora import merge_lora_state_dict
 from PatchPerPix.util import (
     normalize)
+from flylight.dataset_paths import datasets_root, dataset_split_dir
 
 logger = logging.getLogger(__name__)
 
@@ -27,20 +28,21 @@ logger = logging.getLogger(__name__)
 def _resolve_predict_input(config, sample):
     """Resolve absolute raw input path for a predict sample ID.
 
-    Nested IDs (``{dataset}/{stem}``) use ``fisbe_root`` + split inferred
-    from ``data_folder``. Flat IDs use ``data_folder`` with optional legacy
-    completely→partly fallback.
+    Nested IDs (``{dataset}/{stem}``) resolve ``{dataset}`` under
+    ``datasets_root/<category>/`` with the split inferred from ``data_folder``.
+    Flat IDs use ``data_folder`` with optional legacy completely→partly fallback.
     """
     fmt = config['input_format']
     data_folder = config['data_folder']
     sample_parent = os.path.dirname(sample)
-    if sample_parent and config.get('fisbe_root'):
+    if sample_parent and (config.get('datasets_root') or config.get('fisbe_root')):
         split = os.path.basename(os.path.normpath(str(data_folder)))
         if split not in ('train', 'val', 'test'):
             split = 'test'
         stem = os.path.basename(sample)
         return os.path.join(
-            config['fisbe_root'], sample_parent, split, stem + '.' + fmt)
+            dataset_split_dir(datasets_root(config), sample_parent, split),
+            stem + '.' + fmt)
 
     fn = os.path.join(data_folder, sample + '.' + fmt)
     if not os.path.exists(fn) and config.get('add_partly_val', False):

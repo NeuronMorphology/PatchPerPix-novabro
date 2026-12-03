@@ -4,12 +4,14 @@ rsync of post-rechunk 64^3 zarrs is metadata-bound (~25+ min). One sequential
 tar extract per split is much faster. Includes only arrays train.py needs;
 excludes volumes/raw.
 
-Per-dataset layout (Phase 2)::
+Per-dataset layout::
 
-  fisbe/<dataset>/train_ppp.tar
-  fisbe/<dataset>/val_ppp.tar
+  datasets/<category>/<dataset>/train_ppp.tar
+  datasets/<category>/<dataset>/val_ppp.tar
 
-Staging extracts to ``$SLURM_TMPDIR/ppp_data/<dataset>/{train,val}/``.
+Staging (ppp_job.sh STAGE_DATA=1) extracts to
+``$SLURM_TMPDIR/ppp_data/<category>/<dataset>/{train,val}/`` and passes
+``--datasets-root $SLURM_TMPDIR/ppp_data``.
 """
 from __future__ import annotations
 
@@ -22,6 +24,8 @@ from pathlib import Path
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(line_buffering=True)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dataset_paths import DEFAULT_DATASETS_ROOT, find_dataset_dir  # noqa: E402
 
 # Arrays used by flylight setup01 training (gt_instances is hardcoded for shape).
 PPP_ARRAYS = (
@@ -157,14 +161,14 @@ def main() -> None:
         description="Build per-dataset train_ppp.tar / val_ppp.tar for staging"
     )
     parser.add_argument(
-        "--fisbe-root",
-        default="/scratch/wmz2007/neuroinfo_fruitfly/fisbe",
-        help="FISBe root holding <dataset>/{train,val}/",
+        "--datasets-root",
+        default=DEFAULT_DATASETS_ROOT,
+        help="dir holding {fisbe,synthetic,flylight}/<dataset>/{train,val}/ (default: repo datasets/)",
     )
     parser.add_argument(
         "--datasets",
         default="completely",
-        help="Comma-separated dataset folder names under fisbe-root",
+        help="Comma-separated dataset names under datasets-root/<category>/",
     )
     parser.add_argument(
         "--completely-subdir",
@@ -189,13 +193,12 @@ def main() -> None:
         datasets = [d.strip() for d in args.datasets.split(",") if d.strip()]
 
     splits = [s.strip() for s in args.splits.split(",") if s.strip()]
-    fisbe_root = Path(args.fisbe_root)
-
     for dataset in datasets:
-        base = fisbe_root / dataset
-        if not base.is_dir():
-            print(f"warn: dataset dir missing, skip: {base}", flush=True)
+        ds_dir = find_dataset_dir(args.datasets_root, dataset)
+        if ds_dir is None:
+            print(f"warn: dataset {dataset} missing under {args.datasets_root}, skip", flush=True)
             continue
+        base = Path(ds_dir)
         for split in splits:
             split_dir = base / split
             out_tar = base / f"{split}_ppp.tar"
